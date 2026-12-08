@@ -56,6 +56,31 @@ func TestLoadFromTheEnvironmentAlone(t *testing.T) {
 	if got := cfg.EffectiveArchiveMode(); got != ArchiveOff {
 		t.Fatalf("a container must not archive plaintext by default, got %q", got)
 	}
+	if cfg.Sync.OverlapDays != DefaultOverlapDays {
+		t.Fatalf("overlap default: got %d, want %d", cfg.Sync.OverlapDays, DefaultOverlapDays)
+	}
+}
+
+func TestOverlapDaysComesFromTheEnvironmentAndZeroSticks(t *testing.T) {
+	t.Setenv("RATIO_API_KEY", "key-1")
+	t.Setenv("RATIO_URL", "https://ratio.example")
+	t.Setenv("RATIO_ENABLE_BANKING_APP_ID", "app-1")
+	t.Setenv("RATIO_ENABLE_BANKING_PRIVATE_KEY_B64", "cGVt")
+	t.Setenv("RATIO_SYNC_OVERLAP_DAYS", "3")
+	cfg, err := Load(filepath.Join(t.TempDir(), "absent.yaml"))
+	if err != nil || cfg.Sync.OverlapDays != 3 {
+		t.Fatalf("env override: %+v err=%v", cfg.Sync, err)
+	}
+
+	t.Setenv("RATIO_SYNC_OVERLAP_DAYS", "")
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("mode: standalone\nsync:\n  interval_hours: 6\n  lookback_days: 30\n  overlap_days: 0\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err = Load(path)
+	if err != nil || cfg.Sync.OverlapDays != 0 {
+		t.Fatalf("an explicit 0 must turn the overlap off: %+v err=%v", cfg.Sync, err)
+	}
 }
 
 func TestMissingFileWithoutAnAPIKeyIsStillAnError(t *testing.T) {

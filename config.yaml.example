@@ -11,6 +11,7 @@ enable_banking:
 sync:
   interval_hours: 6       # max 4 calls/day per bank — 6h keeps you under the limit
   lookback_days: 30       # first sync fetches this many days back
+  overlap_days: 7         # every sync restarts this many days before the last one: catches movements the bank books late under an earlier date (0 = off)
   csv_dir: "./data"       # local CSV storage directory
   archive_mode: "csv_and_raw" # off | csv | csv_and_raw; managed mode defaults to off
 

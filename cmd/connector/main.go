@@ -23,6 +23,7 @@ import (
 	"github.com/marcosperanza/ratio-bank-connector/v4/internal/crypto"
 	"github.com/marcosperanza/ratio-bank-connector/v4/internal/ebauth"
 	"github.com/marcosperanza/ratio-bank-connector/v4/internal/enablebanking"
+	"github.com/marcosperanza/ratio-bank-connector/v4/internal/health"
 	"github.com/marcosperanza/ratio-bank-connector/v4/internal/ratio"
 	"github.com/marcosperanza/ratio-bank-connector/v4/internal/source/eblocal"
 	"github.com/marcosperanza/ratio-bank-connector/v4/internal/source/foldersource"
@@ -56,7 +57,7 @@ func main() {
 	}
 
 	root.PersistentFlags().StringVarP(&cfgPath, "config", "c", config.DefaultConfigPath(), "config file path")
-	root.AddCommand(cmdSetupWizard(), cmdSetup(), cmdService(), cmdUI(), cmdSync(), cmdLink(), cmdSessions(), cmdAccounts(), cmdSimpleFINClaim(), cmdSetupSimpleFIN(), cmdDoctor(), cmdPrices(), cmdVersion())
+	root.AddCommand(cmdSetupWizard(), cmdSetup(), cmdService(), cmdUI(), cmdSync(), cmdLink(), cmdSessions(), cmdAccounts(), cmdSimpleFINClaim(), cmdSetupSimpleFIN(), cmdDoctor(), cmdHealth(), cmdPrices(), cmdVersion())
 
 	if err := root.Execute(); err != nil {
 		os.Exit(1)
@@ -66,6 +67,7 @@ func main() {
 func cmdSync() *cobra.Command {
 	var daemon bool
 	var force bool
+	var healthAddr string
 	cmd := &cobra.Command{
 		Use:   "sync",
 		Short: "Fetch, encrypt, and send bank transactions to the user's Ratio inbox",
@@ -101,6 +103,19 @@ func cmdSync() *cobra.Command {
 				<-sig
 				close(stop)
 			}()
+			if healthAddr != "" {
+				hctx, hcancel := context.WithCancel(context.Background())
+				defer hcancel()
+				go func() {
+					<-stop
+					hcancel()
+				}()
+				go func() {
+					if err := health.Serve(hctx, healthAddr, health.Handler(tracker.Snapshot, time.Now)); err != nil {
+						log.Sugar().Warnf("health endpoint on %s stopped: %v", healthAddr, err)
+					}
+				}()
+			}
 			if cfg.Prices.Enabled {
 				engine, source, err := buildPriceEngine(cfg)
 				if err != nil {
@@ -125,6 +140,7 @@ func cmdSync() *cobra.Command {
 	}
 	cmd.Flags().BoolVar(&daemon, "daemon", false, "run continuously on interval")
 	cmd.Flags().BoolVar(&force, "force", false, "ignore the last successful sync time for this manual run")
+	cmd.Flags().StringVar(&healthAddr, "health-addr", os.Getenv(healthAddrEnv), "serve GET "+health.Path+" on this loopback address while running as a daemon (or "+healthAddrEnv+")")
 	return cmd
 }
 

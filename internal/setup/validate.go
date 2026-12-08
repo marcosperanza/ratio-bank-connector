@@ -34,6 +34,9 @@ func Validate(cfg *config.Config) []Problem {
 	if cfg.Sync.IntervalHours <= 0 || cfg.Sync.LookbackDays <= 0 {
 		add("sync", "sync intervals must be positive", true)
 	}
+	if cfg.Sync.OverlapDays < 0 {
+		add("sync.overlap_days", "the sync overlap cannot be negative", true)
+	}
 
 	sources := 0
 	if cfg.EnableBankingConfigured() {

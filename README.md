@@ -180,6 +180,7 @@ enable_banking:
 sync:
   interval_hours: 6
   lookback_days: 30
+  overlap_days: 7         # later syncs restart this many days before the last one; 0 = off
   archive_mode: "off" # off | csv | csv_and_raw
 
 ratio_managed:

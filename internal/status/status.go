@@ -96,6 +96,13 @@ func (t *Tracker) PricesRun(total, failed int, err error) {
 	t.write()
 }
 
+// Snapshot returns a copy of the current state.
+func (t *Tracker) Snapshot() Status {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.s
+}
+
 // Stop records a clean shutdown.
 func (t *Tracker) Stop() {
 	t.mu.Lock()

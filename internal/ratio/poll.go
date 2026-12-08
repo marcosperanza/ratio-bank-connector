@@ -58,10 +58,14 @@ type PollResponse struct {
 
 // StatusUpdate is one update in POST /api/connector/poll/report.
 type StatusUpdate struct {
-	BankAccountID     string `json:"bankAccountId"`
-	Type              string `json:"type"`
-	AuthURL           string `json:"authUrl,omitempty"`
-	EBAccountID       string `json:"ebAccountId,omitempty"`
+	BankAccountID string `json:"bankAccountId"`
+	Type          string `json:"type"`
+	AuthURL       string `json:"authUrl,omitempty"`
+	EBAccountID   string `json:"ebAccountId,omitempty"`
+	// IBAN carries only the last four characters of the account's IBAN
+	// ("****1234"), enough for the dashboard to tell accounts apart. The full
+	// IBAN never leaves this computer: build updates with SessionCreatedUpdate,
+	// which masks it.
 	IBAN              string `json:"iban,omitempty"`
 	Currency          string `json:"currency,omitempty"`
 	SessionValidUntil string `json:"sessionValidUntil,omitempty"`
@@ -134,13 +138,27 @@ func SessionCreatedUpdate(bankAccountID, ebAccountID, iban, currency string, val
 		BankAccountID: bankAccountID,
 		Type:          "SESSION_CREATED",
 		EBAccountID:   ebAccountID,
-		IBAN:          iban,
+		IBAN:          MaskIBAN(iban),
 		Currency:      currency,
 	}
 	if !validUntil.IsZero() {
 		u.SessionValidUntil = validUntil.UTC().Format(time.RFC3339)
 	}
 	return u
+}
+
+// MaskIBAN keeps the last four characters of an IBAN and hides the rest, so
+// "IT60 X054 2811 1010 0000 0123 456" becomes "****3456". An empty IBAN stays
+// empty, and one too short to mask is hidden entirely.
+func MaskIBAN(iban string) string {
+	compact := strings.Join(strings.Fields(iban), "")
+	if compact == "" {
+		return ""
+	}
+	if len(compact) <= 4 {
+		return "****"
+	}
+	return "****" + compact[len(compact)-4:]
 }
 
 // SyncCompleteUpdate builds a SYNC_COMPLETE status update.

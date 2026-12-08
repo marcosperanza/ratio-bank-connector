@@ -581,3 +581,50 @@ func TestAnAccountThatErroredIsLinkedByTheNextCycleOnceTheUserAuthorizedHere(t *
 		t.Fatalf("sent=%+v acc=%+v", sent, pr.BankAccounts[0])
 	}
 }
+
+func TestSyncFromRestartsBeforeTheLastSyncAndGoesBackOnTheFirstOne(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	last := time.Date(2026, 11, 27, 14, 50, 0, 0, time.UTC)
+	for _, c := range []struct {
+		name          string
+		last          time.Time
+		overlap, back int
+		want          string
+	}{
+		{"seven days before the last sync", last, 7, 30, "2026-11-20"},
+		{"across a month end", time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC), 7, 30, "2026-11-26"},
+		{"zero is the old behaviour: from the day of the last sync", last, 0, 30, "2026-11-27"},
+		{"a negative margin is not a step forward", last, -3, 30, "2026-11-27"},
+		{"first sync ignores the margin and uses the lookback", time.Time{}, 7, 30, "2026-10-30"},
+	} {
+		if got := syncFrom(c.last, now, c.overlap, c.back); got != c.want {
+			t.Errorf("%s: got %s, want %s", c.name, got, c.want)
+		}
+	}
+}
+
+type fromRecorder struct{ from []string }
+
+func (r *fromRecorder) Name() string { return "recorder" }
+func (r *fromRecorder) Fetch(req source.Request) (*source.Result, error) {
+	r.from = append(r.from, req.From)
+	return &source.Result{}, nil
+}
+
+func TestARemoteSyncAsksTheProviderFromBeforeTheLastSync(t *testing.T) {
+	t.Parallel()
+	rec := &fromRecorder{}
+	for _, c := range []struct {
+		overlap int
+		want    string
+	}{{7, "2026-09-01"}, {0, "2026-09-08"}} {
+		cfg := &config.Config{Mode: "ratio_managed", Sync: config.SyncConfig{CSVDir: t.TempDir(), LookbackDays: 30, OverlapDays: c.overlap}}
+		s := New(cfg, "", stubBankClient{}, &recordingInbox{}, nil, nil, zap.NewNop())
+		s.RegisterSource(rec)
+		s.syncRemoteAccount(ratio.RemoteBankAccount{ID: "acc-1", Provider: "recorder", EBAccountID: "acc-1", LastSyncAt: "2026-09-08T09:15:00Z"})
+		if got := rec.from[len(rec.from)-1]; got != c.want {
+			t.Errorf("overlap %d: asked from %s, want %s", c.overlap, got, c.want)
+		}
+	}
+}

@@ -11,6 +11,7 @@ ratio_managed:
 sync:
   interval_hours: 6        # how often each bank account is read
   lookback_days: 30        # how far the first sync reaches back
+  overlap_days: 7          # later syncs restart this many days before the last one (0 = off); catches movements the bank books late under an earlier date
 
 # Bank sources: any combination, active at the same time.
 enable_banking:            # optional

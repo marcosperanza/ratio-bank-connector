@@ -371,6 +371,20 @@ func (s *Syncer) syncCycleWithConfig(pr *ratio.PollResponse, force bool, now tim
 	return nil
 }
 
+// syncFrom is the first day a sync asks the provider for. After a successful
+// sync it is the day of that sync minus overlapDays; asking only from the day of
+// the last sync loses any movement the bank books late under an earlier date. A
+// first sync (zero last) goes back lookbackDays.
+func syncFrom(last, now time.Time, overlapDays, lookbackDays int) string {
+	if last.IsZero() {
+		return now.AddDate(0, 0, -lookbackDays).Format("2006-01-02")
+	}
+	if overlapDays < 0 {
+		overlapDays = 0
+	}
+	return last.AddDate(0, 0, -overlapDays).Format("2006-01-02")
+}
+
 func accountSyncDue(lastSyncAt, lastSyncAttemptAt string, intervalHours int, now time.Time) (bool, time.Time) {
 	if intervalHours <= 0 {
 		intervalHours = 6
@@ -466,15 +480,13 @@ func (s *Syncer) syncRemoteAccount(acc ratio.RemoteBankAccount) []ratio.StatusUp
 		return nil
 	}
 
-	dateFrom := ""
+	var last time.Time
 	if acc.LastSyncAt != "" {
 		if t, err := time.Parse(time.RFC3339, acc.LastSyncAt); err == nil {
-			dateFrom = t.Format("2006-01-02")
+			last = t
 		}
 	}
-	if dateFrom == "" {
-		dateFrom = time.Now().AddDate(0, 0, -s.cfg.Sync.LookbackDays).Format("2006-01-02")
-	}
+	dateFrom := syncFrom(last, time.Now(), s.cfg.Sync.OverlapDays, s.cfg.Sync.LookbackDays)
 
 	s.log.Info("syncing remote account",
 		zap.String("id", acc.ID),
@@ -545,11 +557,7 @@ func (s *Syncer) syncRemoteAccount(acc ratio.RemoteBankAccount) []ratio.StatusUp
 
 // syncAccount is the standalone per-account sync (unchanged from v1).
 func (s *Syncer) syncAccount(acc *config.AccountConfig) error {
-	dateFrom := acc.LastSyncAt
-	if dateFrom.IsZero() {
-		dateFrom = time.Now().AddDate(0, 0, -s.cfg.Sync.LookbackDays)
-	}
-	fromStr := dateFrom.Format("2006-01-02")
+	fromStr := syncFrom(acc.LastSyncAt, time.Now(), s.cfg.Sync.OverlapDays, s.cfg.Sync.LookbackDays)
 
 	s.log.Info("syncing account",
 		zap.String("account", acc.EBAccountID),
@@ -676,8 +684,8 @@ func (s *Syncer) buildInboxItemsRSA(txs []source.Transaction) ([]ratio.InboxItem
 }
 
 func maskIBAN(iban string) string {
-	if len(iban) <= 4 {
+	if iban == "" {
 		return "****"
 	}
-	return "****" + iban[len(iban)-4:]
+	return ratio.MaskIBAN(iban)
 }

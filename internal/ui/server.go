@@ -55,7 +55,7 @@ func (s *Server) load() *config.Config {
 	}
 	return &config.Config{
 		Mode:         "ratio_managed",
-		Sync:         config.SyncConfig{IntervalHours: 6, LookbackDays: 30, CSVDir: config.DefaultDataDir(), ArchiveMode: config.ArchiveOff},
+		Sync:         config.SyncConfig{IntervalHours: 6, LookbackDays: 30, OverlapDays: config.DefaultOverlapDays, CSVDir: config.DefaultDataDir(), ArchiveMode: config.ArchiveOff},
 		RatioManaged: config.RatioManagedConfig{URL: "https://www.ratio-fin.com", PollIntervalSeconds: 1800},
 	}
 }

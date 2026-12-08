@@ -33,7 +33,9 @@ COPY THIRD_PARTY_LICENSES/ ./THIRD_PARTY_LICENSES/
 COPY .third_party-source/ ./.third_party-source/
 
 VOLUME ["/app/config", "/app/data"]
-HEALTHCHECK --interval=5m --timeout=30s --start-period=30s --retries=2 \
-    CMD ["./bank-connector", "doctor", "--config", "/app/config/config.yaml"]
+# The daemon answers GET /healthz on loopback; `health` asks it and calls nothing outside the container.
+ENV BANK_CONNECTOR_HEALTH_ADDR=127.0.0.1:8099
+HEALTHCHECK --interval=1m --timeout=10s --start-period=30s --retries=3 \
+    CMD ["./bank-connector", "health"]
 ENTRYPOINT ["./bank-connector"]
 CMD ["sync", "--daemon", "--config", "/app/config/config.yaml"]

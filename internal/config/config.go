@@ -148,11 +148,20 @@ type EnableBankingConfig struct {
 func (c *Config) EnableBankingConfigured() bool { return c.EnableBanking.AppID != "" }
 
 type SyncConfig struct {
-	IntervalHours int    `mapstructure:"interval_hours"`
-	LookbackDays  int    `mapstructure:"lookback_days"`
-	CSVDir        string `mapstructure:"csv_dir"`
-	ArchiveMode   string `mapstructure:"archive_mode"`
+	IntervalHours int `mapstructure:"interval_hours"`
+	LookbackDays  int `mapstructure:"lookback_days"`
+	// OverlapDays moves the start of every sync this many days before the last
+	// one that succeeded. A bank can book a movement late under an earlier date
+	// (a direct debit, an F24, a standing order); asking only from the last sync
+	// day would never see it. Repeats are harmless: Ratio and the archive
+	// deduplicate on the bank's own movement id. 0 asks from the last sync day.
+	OverlapDays int    `mapstructure:"overlap_days"`
+	CSVDir      string `mapstructure:"csv_dir"`
+	ArchiveMode string `mapstructure:"archive_mode"`
 }
+
+// DefaultOverlapDays is the margin applied when the configuration does not say.
+const DefaultOverlapDays = 7
 
 // EffectiveArchiveMode keeps standalone behavior compatible while making
 // managed mode private by default.
@@ -254,6 +263,7 @@ var envBindings = map[string]string{
 	"enable_banking.private_key_path":     "RATIO_ENABLE_BANKING_PRIVATE_KEY_PATH",
 	"sync.interval_hours":                 "RATIO_SYNC_INTERVAL_HOURS",
 	"sync.lookback_days":                  "RATIO_SYNC_LOOKBACK_DAYS",
+	"sync.overlap_days":                   "RATIO_SYNC_OVERLAP_DAYS",
 	"sync.archive_mode":                   "RATIO_ARCHIVE_MODE",
 }
 
@@ -270,6 +280,7 @@ func Load(path string) (*Config, error) {
 
 	v.SetDefault("sync.interval_hours", 6)
 	v.SetDefault("sync.lookback_days", 30)
+	v.SetDefault("sync.overlap_days", DefaultOverlapDays)
 	v.SetDefault("sync.csv_dir", DefaultDataDir())
 	v.SetDefault("prices.interval_hours", 24)
 	v.SetDefault("prices.sealing_key_path", filepath.Join(DefaultDataDir(), "sealing-key.pem"))
@@ -328,6 +339,7 @@ type yamlConfig struct {
 	Sync struct {
 		IntervalHours int    `yaml:"interval_hours"`
 		LookbackDays  int    `yaml:"lookback_days"`
+		OverlapDays   int    `yaml:"overlap_days"`
 		CSVDir        string `yaml:"csv_dir"`
 		ArchiveMode   string `yaml:"archive_mode,omitempty"`
 	} `yaml:"sync"`
@@ -375,6 +387,7 @@ func Save(path string, cfg *Config) error {
 	y.EnableBanking.CallbackKey = cfg.EnableBanking.CallbackKey
 	y.Sync.IntervalHours = cfg.Sync.IntervalHours
 	y.Sync.LookbackDays = cfg.Sync.LookbackDays
+	y.Sync.OverlapDays = cfg.Sync.OverlapDays
 	y.Sync.CSVDir = cfg.Sync.CSVDir
 	y.Sync.ArchiveMode = cfg.Sync.ArchiveMode
 	y.RatioManaged.URL = cfg.RatioManaged.URL

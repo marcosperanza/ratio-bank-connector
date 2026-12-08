@@ -118,7 +118,7 @@ On its next cycle the connector matches the Ratio account with an account of a v
 
 The newest valid session wins. Expired sessions are ignored. If nothing matches, the account shows an error that lists what is available (for example `no authorized account matches "Casa" (available: Beta Bank IT60...)`): rename the account in Ratio after its IBAN. If there is no valid session at all, the error asks you to run `bank-connector link`.
 
-Linked accounts are synced at the interval of `sync.interval_hours` (default 6), the first time reaching back `sync.lookback_days` (default 30). A sync that ran recently is skipped; `bank-connector sync --force` bypasses that for a diagnostic run.
+Linked accounts are synced at the interval of `sync.interval_hours` (default 6), the first time reaching back `sync.lookback_days` (default 30); every later one restarts `sync.overlap_days` (default 7) before the last successful sync, so a movement the bank books late under an earlier date is still read (repeats are absorbed by the movement id). A sync that ran recently is skipped; `bank-connector sync --force` bypasses that for a diagnostic run.
 
 ## Renewing the consent
 

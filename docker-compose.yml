@@ -22,11 +22,11 @@ services:
     # Without one, the image runs from environment variables alone: docs/DEPLOY_CONTAINER.md.
     command: ["sync", "--daemon", "--config", "/app/config/config.yaml"]
     healthcheck:
-      test: ["CMD", "./bank-connector", "doctor", "--config", "/app/config/config.yaml"]
-      interval: 5m
-      timeout: 30s
+      test: ["CMD", "./bank-connector", "health"]
+      interval: 1m
+      timeout: 10s
       start_period: 30s
-      retries: 2
+      retries: 3
     environment:
       BANK_CONNECTOR_DATA_DIR: /app/data
     volumes:
